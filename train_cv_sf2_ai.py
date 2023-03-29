@@ -6,13 +6,12 @@ import cv2
 import retro
 import numpy as np
 from stable_baselines3 import PPO
-from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+from stable_baselines3.common.vec_env import SubprocVecEnv
 from stable_baselines3.common.preprocessing import is_image_space, is_image_space_channels_first
 from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
-import torch
-import torch.nn as nn
 
 from custom_cnn import CustomCNN
+from mobilenet_extractor import MobileNetV3Extractor
 from custom_sf2_cv_env import StreetFighterCustomWrapper
 
 class RandomOpponentChangeCallback(BaseCallback):
@@ -32,7 +31,12 @@ def make_env(game, state, seed=0):
     def _init():
         win_template = cv2.imread('images/pattern_win_gray.png', cv2.IMREAD_GRAYSCALE)
         lose_template = cv2.imread('images/pattern_lose_gray.png', cv2.IMREAD_GRAYSCALE)
-        env = retro.RetroEnv(game=game, state=state, obs_type=retro.Observations.IMAGE)
+        env = retro.RetroEnv(
+            game=game, 
+            state=state, 
+            use_restricted_actions=retro.Actions.FILTERED, 
+            obs_type=retro.Observations.IMAGE    
+        )
         env = StreetFighterCustomWrapper(env, win_template, lose_template)
         # env.seed(seed)
         return env
@@ -42,28 +46,35 @@ def main():
     # Set up the environment and model
     game = "StreetFighterIISpecialChampionEdition-Genesis"
     state_stages = [
-        "Champion.Level1.ChunLiVsGuile",
-        "Champion.Level2.ChunLiVsKen",
-        "Champion.Level3.ChunLiVsChunLi",
-        "Champion.Level4.ChunLiVsZangief",
-        "Champion.Level5.ChunLiVsDhalsim",
-        "Champion.Level6.ChunLiVsRyu",
-        "Champion.Level7.ChunLiVsEHonda",
-        "Champion.Level8.ChunLiVsBlanka",
-        "Champion.Level9.ChunLiVsBalrog",
-        "Champion.Level10.ChunLiVsVega",
-        "Champion.Level11.ChunLiVsSagat",
-        "Champion.Level12.ChunLiVsBison"
+        "ChampionX.Level1.ChunLiVsKen",
+        "ChampionX.Level2.ChunLiVsChunLi",
+        "ChampionX.Level3.ChunLiVsZangief",
+        "ChampionX.Level4.ChunLiVsDhalsim",
+        "ChampionX.Level5.ChunLiVsRyu",
+        "ChampionX.Level6.ChunLiVsEHonda",
+        "ChampionX.Level7.ChunLiVsBlanka",
+        "ChampionX.Level8.ChunLiVsGuile",
+        "ChampionX.Level9.ChunLiVsBalrog",
+        "ChampionX.Level10.ChunLiVsVega",
+        "ChampionX.Level11.ChunLiVsSagat",
+        "ChampionX.Level12.ChunLiVsBison"
         # Add other stages as necessary
     ]
+    # Champion is at difficulty level 4, ChampionX is at difficulty level 8.
 
     num_envs = 8
 
     # env = SubprocVecEnv([make_env(game, state_stages[0], seed=i) for i in range(num_envs)])
     env = SubprocVecEnv([make_env(game, state_stages[0], seed=i) for i in range(num_envs)])
 
+    # Using CustomCNN as the feature extractor
+    # policy_kwargs = {
+    #     'features_extractor_class': CustomCNN
+    # }
+
+    # Using MobileNetV3 as the feature extractor
     policy_kwargs = {
-        'features_extractor_class': CustomCNN
+        'features_extractor_class': MobileNetV3Extractor
     }
 
     model = PPO(
@@ -87,7 +98,7 @@ def main():
     )
 
     # Set the save directory
-    save_dir = "trained_models_cv_level6up"
+    save_dir = "trained_models_cv_customcnn_time_penalty"
     os.makedirs(save_dir, exist_ok=True)
 
     # Set up callbacks

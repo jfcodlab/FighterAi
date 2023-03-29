@@ -9,13 +9,19 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv
 
 from custom_cnn import CustomCNN
+from mobilenet_extractor import MobileNetV3Extractor
 from custom_sf2_cv_env import StreetFighterCustomWrapper
     
 def make_env(game, state, seed=0):
     def _init():
         win_template = cv2.imread('images/pattern_win_gray.png', cv2.IMREAD_GRAYSCALE)
         lose_template = cv2.imread('images/pattern_lose_gray.png', cv2.IMREAD_GRAYSCALE)
-        env = retro.RetroEnv(game=game, state=state, obs_type=retro.Observations.IMAGE)
+        env = retro.RetroEnv(
+            game=game, 
+            state=state, 
+            use_restricted_actions=retro.Actions.FILTERED, 
+            obs_type=retro.Observations.IMAGE    
+        )
         env = StreetFighterCustomWrapper(env, win_template, lose_template, testing=True)
         # env.seed(seed)
         return env
@@ -43,9 +49,15 @@ env = make_env(game, state_stages[0])()
 # Wrap the environment
 env = DummyVecEnv([lambda: env])
 
+# policy_kwargs = {
+#     'features_extractor_class': CustomCNN
+# }
+
+# Using MobileNetV3 as the feature extractor
 policy_kwargs = {
-    'features_extractor_class': CustomCNN
+    'features_extractor_class': MobileNetV3Extractor
 }
+
 model = PPO(
     "CnnPolicy", 
     env,
@@ -53,7 +65,7 @@ model = PPO(
     policy_kwargs=policy_kwargs, 
     verbose=1
 )
-model.load(r"trained_models_cv_test/ppo_sf2_chunli_final")
+model.load(r"trained_models_cv_mobilenet_time_penalty/ppo_chunli_1296000_steps")
 
 obs = env.reset()
 done = False

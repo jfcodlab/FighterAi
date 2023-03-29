@@ -3,7 +3,6 @@ import torch
 import torch.nn as nn
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 from torchvision.models import mobilenet_v3_small
-
 # Custom feature extractor (CNN)
 class CustomCNN(BaseFeaturesExtractor):
     def __init__(self, observation_space: gym.Space):
